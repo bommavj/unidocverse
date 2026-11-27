@@ -4,7 +4,21 @@ All notable changes to UniDocVerse, designed and built by [@bommavj](https://git
 
 ---
 
-## v0.1.9 — 2026-11-14 · Latest
+## v0.1.10 — 2026-11-27 · Latest
+
+### What's Changed
+
+* Automation agent rebuilt on LangGraph, with long-term memory per organisation and sector.
+* Agent runs stop repeated tool calls, wrap up on their last step, and keep rejection reasons.
+* MCP server available over Streamable HTTP at `/mcp`; SSE still at `/mcp/sse`.
+
+[Release notes](https://github.com/bommavj/unidocverse/releases/tag/v0.1.10)
+
+**Contributor:** [@bommavj](https://github.com/bommavj)
+
+---
+
+## v0.1.9 — 2026-11-14
 
 ### What's Changed
 
