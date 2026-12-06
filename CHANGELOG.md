@@ -4,7 +4,24 @@ All notable changes to UniDocVerse, designed and built by [@bommavj](https://git
 
 ---
 
-## v0.1.10 — 2026-11-27 · Latest
+## v0.1.11 — 2026-12-05 · Latest
+
+### What's Changed
+
+* 1099-SA, 5498-SA, SSA-1099 and Schedules A–E/SE classified and read; 1099-SA no longer read as 1099-S.
+* New clients proposed from their policies wait for your approval, every field filled in.
+* Commission statements and settings kept per organisation; COI validity capped by policy expiry.
+* Watch folders resume after restart; renewal emails work with SSL, STARTTLS or no login.
+* Highest/lowest questions read every document of that type; names in a question find their files first.
+* Forms benchmark of real IRS forms.
+
+[Release notes](https://github.com/bommavj/unidocverse/releases/tag/v0.1.11)
+
+**Contributor:** [@bommavj](https://github.com/bommavj)
+
+---
+
+## v0.1.10 — 2026-11-27
 
 ### What's Changed
 
