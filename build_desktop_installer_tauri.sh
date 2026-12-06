@@ -210,6 +210,21 @@ if [ -f "${CODESIGN_FILE:-}" ] && [ -n "${DEVELOPER_ID_APPLICATION:-}" ]; then
         fi
     done
 
+    # Apple's timestamp server sometimes fails mid-run and leaves a file unsigned or ad-hoc signed,
+    # which notarization then rejects. Re-sign any Mach-O without a Developer ID signature.
+    print_info "Verifying signatures..."
+    while IFS= read -r -d '' f; do
+        file "$f" 2>/dev/null | grep -qE "Mach-O" || continue
+        for t in 1 2 3 4 5; do
+            sig="$(codesign -dv --verbose=2 "$f" 2>&1 || true)"
+            [[ "$sig" == *"Authority=Developer ID Application"* && "$sig" == *"Timestamp="* ]] && break
+            [ $t = 5 ] && { print_error "Could not sign $f"; exit 1; }
+            sleep $((t * 5))
+            codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" \
+                     --sign "$DEVELOPER_ID_APPLICATION" "$f" 2>&1 | grep -vE "replacing existing" || true
+        done
+    done < <(find "$RESOURCES_DIR" -type f \( -perm -u+x -o -name "*.dylib" -o -name "*.so" \) -print0 2>/dev/null)
+
     # Sign native libraries inside Flyway JARs if present
     if [ -d "$RESOURCES_DIR/flyway" ] || [ -d "$RESOURCES_DIR/migrations" ]; then
         print_info "Signing native libraries inside flyway/migration JAR files..."
