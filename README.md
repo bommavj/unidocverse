@@ -224,16 +224,43 @@ UniDocVerse includes an MCP server, so Claude Desktop, Cursor, Zed or any MCP cl
 documents. Answers cite the source page, and everything stays on your computer.
 
 1. Start UniDocVerse (Docker or the macOS app above) and sign in at `http://localhost:7979`.
-2. Turn on the client in **Integrations → MCP Clients**.
-3. Add it to your client's MCP config:
+2. Create an API token in **Settings → API tokens**. A **Read** token lets the agent search and answer; a **Write**
+   token also lets it create records and request actions.
+3. Add UniDocVerse to your client with that token:
+
+**Cursor, Windsurf and other clients with remote MCP support** (`mcp.json`):
 
 ```json
 {
   "mcpServers": {
-    "unidocverse": { "url": "http://localhost:7979/mcp" }
+    "unidocverse": {
+      "url": "http://localhost:7979/mcp",
+      "headers": { "Authorization": "Bearer udv_your_token" }
+    }
   }
 }
 ```
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http unidocverse http://localhost:7979/mcp --header "Authorization: Bearer udv_your_token"
+```
+
+**Claude Desktop** (`claude_desktop_config.json`, through the `mcp-remote` bridge; needs Node.js):
+
+```json
+{
+  "mcpServers": {
+    "unidocverse": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:7979/mcp", "--header", "Authorization:Bearer udv_your_token"]
+    }
+  }
+}
+```
+
+Each tool runs as the token's user and sees only that user's documents.
 
 67 tools cover documents, clients, policies and renewals, COIs, quotes, claims, contracts, invoices, approvals and agent
 runs. Some examples:
