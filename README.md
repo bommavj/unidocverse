@@ -218,6 +218,40 @@ The backend is a REST API on port 7979 (OpenAPI docs at `http://localhost:7979/d
 **Settings** and send it as `Authorization: Bearer <token>`. An MCP server lets assistants such as Claude Desktop search
 and read your documents with your permission (**Integrations → MCP Clients**).
 
+## Use with Claude, Cursor and other AI agents (MCP)
+
+UniDocVerse includes an MCP server, so Claude Desktop, Cursor, Zed or any MCP client can search, ask and act on your
+documents. Answers cite the source page, and everything stays on your computer.
+
+1. Start UniDocVerse (Docker or the macOS app above) and sign in at `http://localhost:7979`.
+2. Turn on the client in **Integrations → MCP Clients**.
+3. Add it to your client's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "unidocverse": { "url": "http://localhost:7979/mcp" }
+  }
+}
+```
+
+67 tools cover documents, clients, policies and renewals, COIs, quotes, claims, contracts, invoices, approvals and agent
+runs. Some examples:
+
+| Tool | What it does |
+|---|---|
+| `search_documents`, `ask_document`, `ask_global` | Find documents and answer questions with page citations |
+| `list_expiring_policies`, `get_upcoming_renewals`, `list_expiring_cois` | What expires soon, and for which client |
+| `policy_gap_analysis` | Coverage gaps in a client's policies |
+| `detect_duplicate_invoice`, `run_three_way_match` | Catch duplicate or mismatched invoices |
+| `get_daily_briefing` | What needs attention today |
+
+Tools that change data or contact someone (`create_client`, `send_renewal_reminder`, `bind_quote`, …) create an approval
+request instead of acting, so a person signs off first.
+
+Try asking: *"Which policies expire in the next 30 days, and who are the clients?"* or *"What is the deductible on the
+Martinez dec page? Cite the page."*
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for every release from v0.1.0 to today.
