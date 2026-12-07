@@ -21,6 +21,8 @@ RUN npm run build -- --configuration=production --no-progress
 
 # STAGE 2: backend
 FROM python:3.11-slim
+# Lets the official MCP Registry verify this image belongs to the listed server
+LABEL io.modelcontextprotocol.server.name="io.github.bommavj/unidocverse"
 WORKDIR /app
 
 ENV FLYWAY_VERSION=10.16.0 \
