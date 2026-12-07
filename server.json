@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bommavj/unidocverse",
+  "title": "UniDocVerse",
+  "description": "Private document AI on your machine: search and ask PDFs and scans with page-cited answers.",
+  "websiteUrl": "https://unidocverse.com",
+  "repository": { "url": "https://github.com/bommavj/unidocverse", "source": "github" },
+  "version": "0.1.12",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "docker.io/bommavj/unidocverse:v0.1.12-lite",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:7979/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "Bearer token from UniDocVerse Settings → API tokens, e.g. Bearer udv_...",
+            "isRequired": true,
+            "isSecret": true
+          }
+        ]
+      }
+    }
+  ]
+}
