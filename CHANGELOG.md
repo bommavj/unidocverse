@@ -4,7 +4,21 @@ All notable changes to UniDocVerse, designed and built by [@bommavj](https://git
 
 ---
 
-## v0.1.11 — 2026-12-05 · Latest
+## v0.1.12 — 2026-12-06 · Latest
+
+### What's Changed
+
+* MCP server works with Claude, Cursor and other AI agents: tools no longer time out, and each call runs as the API token you connect with.
+* Read-only API tokens can use the MCP server but cannot change data through it.
+* Setup guide for Cursor, Claude Code and Claude Desktop in the README.
+
+[Release notes](https://github.com/bommavj/unidocverse/releases/tag/v0.1.12)
+
+**Contributor:** [@bommavj](https://github.com/bommavj)
+
+---
+
+## v0.1.11 — 2026-12-05
 
 ### What's Changed
 
