@@ -21,7 +21,7 @@ Team browsers ──443──▶ Caddy (HTTPS) ──▶ app ──▶ Postgres 
 1. **Build and push the app image** (once per release, from the repository root):
 
    ```bash
-   docker buildx build --platform linux/amd64 -f private-cloud/Dockerfile -t bommavj/unidocverse:v0.1.13-cloud --push .
+   docker buildx build --platform linux/amd64 -f private-cloud/Dockerfile -t bommavj/unidocverse:v0.1.14-cloud --push .
    ```
 
 2. **Create the VM**: Ubuntu 24.04, 32 GB RAM, 8 or more CPUs, 200 GB encrypted disk, your SSH key added.
@@ -30,7 +30,7 @@ Team browsers ──443──▶ Caddy (HTTPS) ──▶ app ──▶ Postgres 
 5. **Run it** on the VM, with this folder copied to `/opt/unidocverse`:
 
    ```bash
-   sudo UDV_IMAGE=bommavj/unidocverse:v0.1.13-cloud RESTIC_REPOSITORY=s3:https://ENDPOINT/BUCKET/customer ./provision.sh customer
+   sudo UDV_IMAGE=bommavj/unidocverse:v0.1.14-cloud RESTIC_REPOSITORY=s3:https://ENDPOINT/BUCKET/customer ./provision.sh customer
    ```
 
    Add `--tailscale` (after `tailscale up`) to close public SSH completely.

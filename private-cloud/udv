@@ -183,7 +183,7 @@ restore() {
 
 update() {
   local image=${1:-} old; old=$(env_get UDV_IMAGE)
-  [[ $image == *[:@]* && $image != *:latest ]] || die "give an image with a version, e.g. bommavj/unidocverse:v0.1.13-cloud"
+  [[ $image == *[:@]* && $image != *:latest ]] || die "give an image with a version, e.g. bommavj/unidocverse:v0.1.14-cloud"
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
   backup
   env_set UDV_IMAGE "$image"

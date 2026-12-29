@@ -4,7 +4,19 @@ All notable changes to UniDocVerse, designed and built by [@bommavj](https://git
 
 ---
 
-## v0.1.13 — 2026-12-28 · Latest
+## v0.1.14 — 2026-12-28 · Latest
+
+### What's Changed
+
+* Tax review: Form 8949 and 1099-B totals could be counted twice, which showed false differences and too high an amount at risk. Run earlier capital gains and return reviews again.
+
+[Release notes](https://github.com/bommavj/unidocverse/releases/tag/v0.1.14)
+
+**Contributor:** [@bommavj](https://github.com/bommavj)
+
+---
+
+## v0.1.13 — 2026-12-28
 
 ### What's Changed
 
