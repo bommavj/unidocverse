@@ -61,6 +61,9 @@ RUN apt-get update && apt-get install -y \
 # Install Python dependencies separately so Docker can cache this layer
 COPY unidocverse-service/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# On Intel/AMD the default torchvision is built for GPU torch and crashes the app at startup with CPU torch
+RUN pip install --no-cache-dir --no-deps --force-reinstall torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu \
+    && python -c "import torchvision; from sentence_transformers import SentenceTransformer"
 
 # ── Bake phi3:mini into the image so it works offline ─────────────────────────
 # Start Ollama as a background daemon, pull the model, then stop the daemon.
@@ -84,6 +87,7 @@ RUN python -m compileall -b app && find app -name "*.py" -delete
 COPY --from=frontend-builder /app/dist/ /app/unidocverse-dashboard/dist/
 
 # Copy entrypoint
+COPY docker-persist.sh /docker-persist.sh
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

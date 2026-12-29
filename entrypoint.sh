@@ -8,9 +8,7 @@ export OPENBLAS_NUM_THREADS=4
 export VECLIB_MAXIMUM_THREADS=4
 export NUMEXPR_NUM_THREADS=4
 
-# Change PostgreSQL port to 54321 inside the container
-sed -i "s/#port = 5432/port = 54321/g" /etc/postgresql/17/main/postgresql.conf
-sed -i "s/port = 5432/port = 54321/g" /etc/postgresql/17/main/postgresql.conf
+. /docker-persist.sh
 
 echo "🐘 Starting PostgreSQL..."
 service postgresql start

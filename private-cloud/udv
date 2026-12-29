@@ -1,0 +1,213 @@
+#!/bin/bash
+# Run one customer's UniDocVerse server. Usage: ./udv <command>
+#
+#   init <tenant> [domain]     write .env with new secrets (provision.sh does this)
+#   start | stop | status      run or inspect the server
+#   backup                     encrypted backup now (runs daily from a timer)
+#   restore-test               rebuild the newest backup in a throwaway database and compare it
+#   restore [snapshot]         replace this server's data with a backup (default: latest)
+#   update <image>             back up, then switch to a new app image
+#   internet on|off            allow or block the app's internet access (cloud models need it)
+#   pull-model                 download OLLAMA_MODEL
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+say() { printf '\n== %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+env_get() { sed -n "s/^$1=//p" .env | tail -1; }
+env_set() {
+  local tmp; tmp=$(mktemp .env.XXXXXX)          # mktemp makes it owner-only
+  { grep -v "^$1=" .env || true; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
+  mv "$tmp" .env
+}
+dc() { docker compose "$@"; }
+restic() { dc run --rm -T restic "$@"; }
+DB=unidocverse_db
+DB_IMAGE=$(sed -n 's/^ *image: \(pgvector.*\)/\1/p' docker-compose.yml)
+
+# One line per table: name and exact row count
+COUNTS="SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]::text
+        FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+
+init() {
+  local tenant=${1:-} domain=${2:-}
+  [[ $tenant =~ ^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$ ]] || die "tenant: lowercase letters, digits and dashes"
+  [ ! -e .env ] || die ".env already exists; its keys open this customer's data, so it is never overwritten"
+  ( umask 077; cat > .env <<EOF
+TENANT=$tenant
+DOMAIN=${domain:-$tenant.unidocverse.com}
+UDV_IMAGE=${UDV_IMAGE:?set UDV_IMAGE to the app image, with a version tag or digest}
+OLLAMA_MODEL=${OLLAMA_MODEL:-mistral:7b}
+DB_PASSWORD=$(openssl rand -hex 24)
+JWT_SECRET=$(openssl rand -hex 32)
+UDV_SECRET_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
+UDV_ADMIN_SETUP_PASSWORD=$(openssl rand -hex 12)
+RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-}
+RESTIC_PASSWORD=${RESTIC_PASSWORD:-$(openssl rand -hex 32)}
+AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+BACKUP_PING_URL=${BACKUP_PING_URL:-}
+EOF
+  )
+  [[ $UDV_IMAGE != *:latest && $UDV_IMAGE == *[:@]* ]] || { rm .env; die "pin UDV_IMAGE to a version, not latest"; }
+  echo "Wrote .env for $tenant"
+}
+
+wait_healthy() {
+  local id; id=$(dc ps -q app)
+  for _ in $(seq 1 120); do
+    case $(docker inspect -f '{{.State.Health.Status}}/{{.RestartCount}}' "$id") in
+      healthy/*) echo "App is healthy"; return ;;
+      */[3-9]*)  dc logs --tail 40 app; die "the app keeps restarting" ;;
+    esac
+    sleep 5
+  done
+  dc logs --tail 40 app; die "the app did not become healthy in 10 minutes"
+}
+
+start() { dc up -d; wait_healthy; }
+
+status() {
+  dc ps
+  say "Published ports (only 443 should be listed)"
+  docker ps --format '{{.Names}} {{.Ports}}' | grep -E '(0\.0\.0\.0|\[::\])' || echo none
+  say "Disk"; df -h . | tail -1
+  say "Latest backups"; restic snapshots --compact --latest 3
+}
+
+ping_result() {   # success, or /fail so the monitor alerts at once instead of on a missed run
+  local url; url=$(env_get BACKUP_PING_URL)
+  [ -z "$url" ] || curl -fsS -m 15 --retry 3 -o /dev/null "$url$1" || true
+}
+
+backup() {
+  [ -n "$(env_get RESTIC_REPOSITORY)" ] || die "set RESTIC_REPOSITORY in .env"
+  trap 'ping_result /fail' ERR
+  say "Dumping the database"
+  # The dump and the row counts share one snapshot, so restore-test can compare them exactly
+  dc exec -T db bash -euo pipefail -c '
+    cd /dumps && rm -f -- *.new
+    psql -qAtX -v ON_ERROR_STOP=1 -U unidocverse -d '"$DB"' <<SQL
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+SELECT pg_export_snapshot() AS snap \gset
+\setenv SNAP :snap
+\! pg_dump -Fc --snapshot="\$SNAP" -U unidocverse -d '"$DB"' -f db.dump.new && touch ok.new
+\o counts.txt.new
+'"$COUNTS"';
+COMMIT;
+SQL
+    test -e ok.new && pg_restore --list db.dump.new >/dev/null
+    pg_dumpall --roles-only --no-role-passwords -U unidocverse > roles.sql.new
+    for f in db.dump counts.txt roles.sql; do mv $f.new $f; done; rm ok.new'
+  # Keys a rebuilt server needs to read this data. The backup itself is encrypted.
+  grep -E '^(TENANT|DOMAIN|JWT_SECRET|UDV_SECRET_KEY)=' .env | dc exec -T db sh -c 'umask 077; cat > /dumps/server.env'
+
+  say "Encrypting and storing"
+  restic cat config >/dev/null 2>&1 || restic init
+  restic backup /backup --tag daily --exclude /backup/app/.before-restore --exclude /backup/app/.cache
+  restic forget --tag daily --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune
+  restic check --read-data-subset=5%
+  trap - ERR
+  ping_result ""
+  echo "Backup finished"
+}
+
+T=udv-restore-test
+test_cleanup() { docker rm -fv $T >/dev/null 2>&1 || true; docker volume rm $T >/dev/null 2>&1 || true; }
+
+restore_test() {
+  trap 'ping_result /fail' ERR; trap test_cleanup EXIT; test_cleanup
+  say "Downloading and decrypting the newest backup"
+  docker volume create $T >/dev/null
+  dc run --rm -T -v $T:/restore restic restore latest:/backup --target /restore --verify
+
+  say "Rebuilding the database from it"
+  docker run -d --name $T --network none -e POSTGRES_USER=unidocverse -e POSTGRES_HOST_AUTH_METHOD=trust \
+    -e POSTGRES_DB=$DB -v $T:/restore:ro "$DB_IMAGE" >/dev/null
+  until docker exec $T pg_isready -q -h 127.0.0.1 -U unidocverse -d $DB; do sleep 1; done
+  load_dump "docker exec -i $T" /restore/db $DB
+  docker exec -i $T psql -qAtX -v ON_ERROR_STOP=1 -U unidocverse -d $DB -c "$COUNTS" > .restore-counts
+  docker exec $T cat /restore/db/counts.txt | diff - .restore-counts || die "row counts differ from the backup"
+  echo "Database matches: $(wc -l < .restore-counts | tr -d ' ') tables, $(awk -F'|' '{n+=$2} END {print n}' .restore-counts) rows"
+  echo "Files restored: $(docker exec $T find /restore/app -type f | wc -l | tr -d ' ')"
+  docker exec $T test -s /restore/db/server.env || die "server keys missing from the backup"
+  rm -f .restore-counts
+  date -u +%FT%TZ > .last-restore-test
+  trap - ERR
+  echo "Restore test passed"
+}
+
+load_dump() {   # <exec prefix> <folder with the dump> <database>
+  # Skip only the lines that create the owner itself, never its GRANTs. "Role already exists" is
+  # harmless on a rebuilt server; the check at the end catches anything that matters.
+  $1 sh -c "grep -vE '^(CREATE|ALTER) ROLE unidocverse[ ;]' $2/roles.sql | psql -qX -U unidocverse -d postgres" >/dev/null 2>&1 || true
+  $1 pg_restore --exit-on-error -U unidocverse -d "$3" "$2/db.dump"
+  # The app reads as this role; without its grants every page fails though all rows are there
+  $1 psql -qAtX -v ON_ERROR_STOP=1 -U unidocverse -d "$3" \
+    -c "SET ROLE udv_tenant_scope; SELECT 1 FROM documents LIMIT 1; SELECT 1 FROM users LIMIT 1" >/dev/null
+}
+
+restore() {
+  local snap=${1:-latest} answer
+  read -rp "This replaces all data on $(env_get DOMAIN) with backup '$snap'. Type the tenant name to go on: " answer
+  [ "$answer" = "$(env_get TENANT)" ] || die "not confirmed; nothing changed"
+  say "Downloading and decrypting"
+  dc run --rm -T --entrypoint sh restic -c "rm -rf /backup/db/restore && restic restore '$snap:/backup' --target /backup/db/restore --verify"
+  dc up -d --wait db
+
+  say "Loading the database"
+  local sql="dc exec -T db psql -qX -v ON_ERROR_STOP=1 -U unidocverse -d postgres -c"
+  $sql "DROP DATABASE IF EXISTS udv_incoming"
+  $sql "CREATE DATABASE udv_incoming"
+  load_dump "dc exec -T db" /dumps/restore/db udv_incoming
+
+  say "Switching over"      # everything above left the live data untouched
+  dc stop app
+  $sql "DROP DATABASE IF EXISTS udv_before_restore"
+  $sql "ALTER DATABASE $DB RENAME TO udv_before_restore"
+  $sql "ALTER DATABASE udv_incoming RENAME TO $DB"
+  dc run --rm -T --entrypoint sh restic -euc '
+    cd /backup/app && rm -rf .before-restore && mkdir .before-restore
+    find . -mindepth 1 -maxdepth 1 ! -name .before-restore -exec mv {} .before-restore/ \;
+    cp -a /backup/db/restore/app/. .'
+  local k v
+  for k in JWT_SECRET UDV_SECRET_KEY; do
+    v=$(dc exec -T db sed -n "s/^$k=//p" /dumps/restore/db/server.env)
+    [ -n "$v" ] || die "$k missing from the backup"
+    env_set $k "$v"
+  done
+  dc exec -T db rm -rf /dumps/restore
+  start
+  echo "Restored. The previous data is kept as database udv_before_restore and in /data/.before-restore until the next restore."
+}
+
+update() {
+  local image=${1:-} old; old=$(env_get UDV_IMAGE)
+  [[ $image == *[:@]* && $image != *:latest ]] || die "give an image with a version, e.g. bommavj/unidocverse:v0.1.13-cloud"
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+  backup
+  env_set UDV_IMAGE "$image"
+  start
+  echo "Updated from $old. To go back: ./udv restore, after setting UDV_IMAGE=$old in .env"
+}
+
+internet() {
+  case ${1:-} in
+    on)  read -rp "The app will be able to send data out of this server. Has the customer agreed in writing? (yes/no) " a
+         [ "$a" = yes ] || die "left off"
+         env_set COMPOSE_FILE docker-compose.yml:docker-compose.cloud-model.yml ;;
+    off) env_set COMPOSE_FILE docker-compose.yml ;;
+    *)   die "internet on|off" ;;
+  esac
+  start
+}
+
+cmd=${1:-}; shift || true
+[ "$cmd" = init ] || [ -z "$cmd" ] || [ -f .env ] || die "no .env here; run provision.sh first"
+case $cmd in
+  init|start|status|backup|restore|update|internet) "$cmd" "$@" ;;
+  restore-test) restore_test ;;
+  stop) dc stop ;;
+  pull-model) dc run --rm -T model-pull ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

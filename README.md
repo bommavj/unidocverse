@@ -105,6 +105,14 @@ scan reading are included.
 4. Open **http://localhost:7979** and sign in.
 
 **Note:** the `-v` flags keep your database and uploaded files in Docker volumes, so they survive upgrades and restarts.
+
+**Updating from v0.1.12 or older?** Those versions kept the database and original files inside the container, so removing it
+deletes them. Run this first; it copies them into the volumes and keeps the old container as a spare:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bommavj/unidocverse/main/docker-upgrade.sh && bash docker-upgrade.sh unidocverse-app
+```
+
 The image works on Intel/AMD and Apple Silicon (`linux/amd64` and `linux/arm64`).
 
 ### macOS app (Apple Silicon, M1 or later)

@@ -5,11 +5,11 @@
   "description": "Private document AI on your machine: search and ask PDFs and scans with page-cited answers.",
   "websiteUrl": "https://unidocverse.com",
   "repository": { "url": "https://github.com/bommavj/unidocverse", "source": "github" },
-  "version": "0.1.12",
+  "version": "0.1.13",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "docker.io/bommavj/unidocverse:v0.1.12-lite",
+      "identifier": "docker.io/bommavj/unidocverse:v0.1.13-lite",
       "transport": {
         "type": "streamable-http",
         "url": "http://localhost:7979/mcp",

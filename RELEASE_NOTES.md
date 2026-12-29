@@ -1,19 +1,27 @@
 ## What's Changed
 
-* **Use your documents from Claude, Cursor and other AI agents**: the built-in MCP server now works end to end. Before, every tool timed out and had no sign-in; now each tool runs in the background and uses the API token you connect with, so the agent sees only your documents.
-* **Read-only stays read-only**: a Read token can search and answer through MCP but cannot create, change or send anything. Use a Write token to let the agent act (actions still go through approvals).
-* **Setup guide**: the README shows the config for Cursor, Claude Code and Claude Desktop (Settings → API tokens, then `http://localhost:7979/mcp` with `Authorization: Bearer <token>`).
+**Docker users: run the upgrade script before you remove your old container.** Versions up to v0.1.12 kept the database and your original files inside the container, so removing it deletes them:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bommavj/unidocverse/main/docker-upgrade.sh && bash docker-upgrade.sh unidocverse-app
+```
+
+It copies everything into your Docker volumes, works even if the container no longer starts, and keeps the old one as a spare.
+
+* **Your data survives updates**: the database, original files, saved API keys and settings are now kept in the Docker volumes.
+* **Restarts work**: after a restart or reboot, the Docker version failed to start. Fixed.
+* **Intel/AMD**: fixed a mismatch between two AI libraries that could stop the app from starting.
+* **Security: the chatbot needs a sign-in**: on a server others could reach, anyone could ask the chatbot about your documents without an account. Every chatbot call now needs a signed-in user, so the embedded chat widget no longer answers anonymous website visitors. If your server is reachable by others, update now.
+* **Fewer password guesses**: sign-in attempts are limited to 20 a minute.
+* **Private cloud kit**: `private-cloud/` sets up one isolated server per customer, with HTTPS, encrypted backups and a restore test. Try it with test documents first.
 
 ## Downloads
 
-* **macOS Lite (Apple Silicon, ~1.3 GB):** `unidocverse_0.1.12_arm64.dmg` below. On first launch choose a built-in model, your own Ollama, or a cloud key. macOS 14+, M1 or later, 16 GB memory.
-* **macOS Full (offline, ~4.8 GB):** everything bundled, no downloads after install. **[Download Full v0.1.12](https://unidocverse-downloads.vijay-bomma.workers.dev/download/macos-full)** (also on [unidocverse.com](https://unidocverse.com/#download)).
-* **Docker (Windows, Mac, Linux):** `docker pull bommavj/unidocverse:v0.1.12-lite`.
-
-Verify the download: `shasum -a 256 unidocverse_0.1.12_arm64.dmg` and compare with the attached `.sha256`. Signed with a Developer ID and notarized by Apple.
+* **Docker (Windows, Mac, Linux):** `docker pull bommavj/unidocverse:v0.1.13-lite`
+* **macOS:** this release changes the Docker version only. The Mac apps stay at [v0.1.12](https://github.com/bommavj/unidocverse/releases/tag/v0.1.12).
 
 ## Contributors
 
 * @bommavj — design, development and release
 
-**Full Changelog**: https://github.com/bommavj/unidocverse/compare/v0.1.11...v0.1.12 · [All versions since v0.1.0](https://github.com/bommavj/unidocverse/blob/main/CHANGELOG.md)
+**Full Changelog**: https://github.com/bommavj/unidocverse/compare/v0.1.12...v0.1.13 · [All versions since v0.1.0](https://github.com/bommavj/unidocverse/blob/main/CHANGELOG.md)

@@ -64,6 +64,9 @@ RUN apt-get update && apt-get install -y \
 # Python dependencies (PaddleOCR included — it reads scanned IDs and notices far better than Tesseract)
 COPY unidocverse-service/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# On Intel/AMD the default torchvision is built for GPU torch and crashes the app at startup with CPU torch
+RUN pip install --no-cache-dir --no-deps --force-reinstall torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu \
+    && python -c "import torchvision; from sentence_transformers import SentenceTransformer"
 
 # Bundled web search: SearxNG in its own venv (its pins don't touch the app's), started by the
 # entrypoint on 127.0.0.1:8888. Off until an admin turns web search on in Integrations.
@@ -86,6 +89,7 @@ RUN python -m compileall -b app && find app -name "*.py" -delete
 
 COPY --from=frontend-builder /app/dist/ /app/unidocverse-dashboard/dist/
 
+COPY docker-persist.sh /docker-persist.sh
 COPY entrypoint-lite.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

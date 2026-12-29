@@ -4,7 +4,24 @@ All notable changes to UniDocVerse, designed and built by [@bommavj](https://git
 
 ---
 
-## v0.1.12 — 2026-12-06 · Latest
+## v0.1.13 — 2026-12-28 · Latest
+
+### What's Changed
+
+* Docker: the database, original files and saved keys are kept in the volumes. Run `docker-upgrade.sh` before removing a container made with v0.1.12 or older.
+* Docker: starts again after a restart or reboot.
+* Intel/AMD: two AI libraries now match, which could stop the app from starting.
+* Security: the chatbot answers signed-in users only.
+* Sign-in attempts limited to 20 a minute.
+* Private cloud kit: one isolated server per customer.
+
+[Release notes](https://github.com/bommavj/unidocverse/releases/tag/v0.1.13)
+
+**Contributor:** [@bommavj](https://github.com/bommavj)
+
+---
+
+## v0.1.12 — 2026-12-06
 
 ### What's Changed
 

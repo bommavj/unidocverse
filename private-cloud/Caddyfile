@@ -1,0 +1,40 @@
+{
+	# 443 only: certificates are issued over TLS-ALPN, so port 80 stays closed
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+(tls-acme) {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+}
+
+# Local testing only (TLS_MODE=internal)
+(tls-internal) {
+	tls internal
+}
+
+https://{$DOMAIN} {
+	import tls-{$TLS_MODE:acme}
+	request_body {
+		max_size 500MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy no-referrer
+		-Server
+	}
+	@docs path /docs* /redoc* /openapi.json
+	respond @docs 404
+
+	reverse_proxy app:7979 {
+		flush_interval -1
+	}
+}

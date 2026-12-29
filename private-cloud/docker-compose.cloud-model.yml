@@ -1,0 +1,5 @@
+# Lets the app reach the internet, for a customer who agreed in writing to use a cloud model (or email,
+# web search, QuickBooks). Turned on and off with ./udv internet on|off.
+services:
+  app:
+    networks: [private, edge]
